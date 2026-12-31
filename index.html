@@ -32,7 +32,7 @@
     padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
   }
   button{font-family:inherit;cursor:pointer}
-  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 110px}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 136px}
 
   header.hero{padding:10px 4px 18px}
   .marquee{display:flex;gap:6px;margin-bottom:14px}
@@ -53,7 +53,7 @@
   canvas#shot{
     width:100%;height:auto;display:block;border-radius:8px;
     box-shadow:0 10px 30px rgba(30,20,80,.28);
-    touch-action:none;cursor:grab;background:#fff;
+    touch-action:pan-y;cursor:grab;background:#fff;
   }
   canvas#shot:active{cursor:grabbing}
   .hint{margin:0;color:var(--sub);font-size:13px;text-align:center;line-height:1.6}
@@ -76,7 +76,7 @@
   .btn.grow{flex:1}
   .btn:active{transform:scale(.98)}
   .chip{
-    min-height:44px;padding:9px 15px;border-radius:999px;border:1.5px solid var(--line);
+    min-height:50px;padding:11px 17px;border-radius:999px;border:1.5px solid var(--line);
     background:var(--chip);color:var(--ink);font-size:14.5px;font-weight:700;
   }
   .chip[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
@@ -87,8 +87,8 @@
   .swatch span{position:absolute;left:0;right:0;bottom:-20px;font-size:11px;font-weight:700;color:var(--sub);text-align:center}
   .swatches{display:flex;flex-wrap:wrap;gap:10px 12px;padding-bottom:22px}
   .sticker-btn{
-    width:52px;height:52px;border-radius:16px;border:1.5px solid var(--line);
-    background:var(--chip);font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;
+    width:58px;height:58px;border-radius:16px;border:1.5px solid var(--line);
+    background:var(--chip);font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center;
   }
   .sticker-btn:active{transform:scale(.94)}
   label.field{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:14px 0 7px}
@@ -103,6 +103,9 @@
   .slot-tabs{display:none;gap:8px;margin-top:12px}
   .slot-tabs.show{display:flex}
   .slot-tabs .chip{flex:1}
+  label.btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .visually-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+  .booth .btn{min-height:54px;font-size:16px;width:100%}
   .msg{font-size:13.5px;line-height:1.6;color:var(--sub);margin:10px 0 0;min-height:0}
   .msg.err{color:var(--accent);font-weight:700}
 
@@ -131,6 +134,9 @@
     .stage{grid-template-columns:1fr}
     .booth{position:static;padding:16px 12px}
     .wrap{padding-top:12px}
+    header.hero{padding-bottom:12px}
+    .hero p{font-size:14.5px}
+    .card h2{font-size:18px}
   }
   @media (prefers-reduced-motion:reduce){
     .btn:active,.sticker-btn:active{transform:none}
@@ -148,17 +154,18 @@
   <div class="stage">
     <div class="booth">
       <canvas id="shot" width="640" height="1920" aria-label="포토부스 미리보기"></canvas>
-      <p class="hint"><b>사진을 끌어</b> 위치를 맞추고, <b>스티커를 끌어</b> 옮길 수 있어요.<br>칸을 누르면 그 칸이 선택돼요.</p>
+      <label class="btn primary" for="fileInput">사진 올리기</label>
+      <p class="hint"><b>빈 칸을 누르면</b> 사진 고르기가 열려요. 넣은 사진은 <b>끌어서</b> 위치를 맞추고, 스티커도 끌어서 옮길 수 있어요.</p>
     </div>
 
     <div class="controls">
       <section class="card">
         <h2><span class="num">1</span>사진 넣기</h2>
         <div class="row">
-          <button class="btn primary grow" id="uploadBtn" type="button">사진 올리기</button>
+          <label class="btn primary grow" for="fileInput">사진 올리기</label>
           <button class="btn grow" id="cameraBtn" type="button">카메라로 찍기</button>
         </div>
-        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <input type="file" id="fileInput" class="visually-hidden" accept="image/*" multiple>
         <div class="slot-tabs" id="slotTabs" role="group" aria-label="칸 선택"></div>
         <p class="msg" id="photoMsg">여러 장을 한꺼번에 올리면 칸마다 차례로 들어가요.</p>
         <label class="field" for="zoomRange">선택한 칸 사진 크기</label>
@@ -390,7 +397,8 @@
   function draw(){
     var L = state.layout, f = state.frame, geo = geometry(), i;
     if (canvas.width !== L.W || canvas.height !== L.H){ canvas.width = L.W; canvas.height = L.H; }
-    canvas.style.maxWidth = L.maxW + 'px';
+    canvas.style.width = 'min(100%, ' + L.maxW + 'px, ' + (62 * L.W / L.H).toFixed(1) + 'vh)';
+    canvas.style.maxWidth = 'none';
     canvas.style.margin = '0 auto';
 
     if (f.grad){
@@ -513,7 +521,6 @@
   }
 
   var fileInput = document.getElementById('fileInput');
-  document.getElementById('uploadBtn').addEventListener('click', function(){ fileInput.click(); });
   fileInput.addEventListener('change', function(){
     var files = Array.prototype.slice.call(fileInput.files || []);
     fileInput.value = '';
@@ -589,7 +596,7 @@
   });
 
   /* dragging */
-  var drag = null;
+  var drag = null, tapInfo = null;
   function toCanvas(e){
     var r = canvas.getBoundingClientRect();
     return {
@@ -599,10 +606,12 @@
   }
   canvas.addEventListener('pointerdown', function(e){
     var p = toCanvas(e), L = state.layout, i, s;
+    tapInfo = {x:e.clientX, y:e.clientY, moved:false, prevActive:state.activeSlot, sticker:false};
     for (i=state.stickers.length-1;i>=0;i--){
       s = state.stickers[i];
       var dx = p.x - s.x*L.W, dy = p.y - s.y*L.H;
       if (Math.sqrt(dx*dx+dy*dy) < Math.max(46, s.size*0.72)){
+        tapInfo.sticker = true;
         state.selectedSticker = i;
         document.getElementById('stickerSize').value = s.size;
         drag = {kind:'sticker', idx:i, dx:dx, dy:dy};
@@ -626,6 +635,7 @@
     draw();
   });
   canvas.addEventListener('pointermove', function(e){
+    if (tapInfo && Math.hypot(e.clientX-tapInfo.x, e.clientY-tapInfo.y) > 10) tapInfo.moved = true;
     if (!drag) return;
     var p = toCanvas(e), L = state.layout;
     if (drag.kind === 'sticker'){
@@ -641,7 +651,19 @@
   });
   function endDrag(){ drag = null; }
   canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointercancel', function(){ endDrag(); if (tapInfo) tapInfo.moved = true; });
+  canvas.addEventListener('click', function(e){
+    if (!tapInfo || tapInfo.moved || tapInfo.sticker) return;
+    var p = toCanvas(e), geo = geometry();
+    for (var i=0;i<geo.slots.length;i++){
+      var sl = geo.slots[i];
+      if (p.x>=sl.x && p.x<=sl.x+sl.w && p.y>=sl.y && p.y<=sl.y+sl.h){
+        state.activeSlot = i; buildSlotTabs(); syncZoom(); draw();
+        if (!state.photos[i] || tapInfo.prevActive === i) fileInput.click();
+        break;
+      }
+    }
+  });
 
   /* camera */
   var camModal = document.getElementById('camModal');
@@ -696,6 +718,15 @@
     canvas.toBlob(function(blob){
       state.exporting = false; draw();
       if (!blob) return;
+      var fname = 'photobooth.png';
+      try {
+        var file = new File([blob], fname, {type:'image/png'});
+        if (window.matchMedia('(pointer:coarse)').matches &&
+            navigator.canShare && navigator.canShare({files:[file]})){
+          navigator.share({files:[file]}).catch(function(){});
+          return;
+        }
+      } catch(err){}
       var d = new Date();
       function p(n){ return (n<10?'0':'')+n; }
       var a = document.createElement('a');
