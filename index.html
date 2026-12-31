@@ -32,6 +32,7 @@
     padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
   }
   button{font-family:inherit;cursor:pointer}
+  button,label.btn,.chip,.swatch,.sticker-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 136px}
 
   header.hero{padding:10px 4px 18px}
@@ -71,6 +72,13 @@
     min-height:46px;padding:10px 16px;border-radius:14px;border:1.5px solid var(--line);
     background:var(--chip);color:var(--ink);font-size:15px;font-weight:700;
     display:inline-flex;align-items:center;gap:8px;justify-content:center;
+    position:relative;overflow:hidden;
+  }
+  /* 실제 파일 입력칸을 버튼 위에 투명하게 덮어, 손가락이 입력칸을 직접 누르게 한다.
+     (카카오톡 등 앱 안 브라우저는 스크립트로 여는 사진 선택을 막는 경우가 많다) */
+  .file-overlay{
+    position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;
+    opacity:0;cursor:pointer;font-size:16px;
   }
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .btn.grow{flex:1}
@@ -103,9 +111,10 @@
   .slot-tabs{display:none;gap:8px;margin-top:12px}
   .slot-tabs.show{display:flex}
   .slot-tabs .chip{flex:1}
-  label.btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .visually-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
-  .booth .btn{min-height:54px;font-size:16px;width:100%}
+  label.btn{cursor:pointer}
+  .booth .btn{min-height:56px;font-size:16.5px;width:100%}
+  .booth .msg{margin:0;text-align:center}
+  .booth .msg:empty{display:none}
   .msg{font-size:13.5px;line-height:1.6;color:var(--sub);margin:10px 0 0;min-height:0}
   .msg.err{color:var(--accent);font-weight:700}
 
@@ -130,9 +139,22 @@
   .cam-modal .btn{min-height:54px;padding:12px 22px;font-size:16px}
   .cam-count{font-family:"Jua",sans-serif;color:#fff;font-size:22px;margin:0;text-align:center}
 
+  .save-modal{
+    position:fixed;inset:0;z-index:40;background:rgba(12,8,32,.92);
+    display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding:20px;padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .save-modal.open{display:flex}
+  .save-modal img{max-width:min(92vw,420px);max-height:58vh;border-radius:12px;background:#fff;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+  .save-modal p{color:#fff;font-size:15px;line-height:1.65;margin:0;text-align:center;max-width:420px}
+  .save-modal .row{justify-content:center}
+  .save-modal .btn{min-height:54px;padding:12px 20px;font-size:16px;text-decoration:none}
+  .save-modal a.btn{background:var(--chip);color:var(--ink)}
+
   @media (max-width:860px){
     .stage{grid-template-columns:1fr}
     .booth{position:static;padding:16px 12px}
+    .booth .upload-main{order:-1}
     .wrap{padding-top:12px}
     header.hero{padding-bottom:12px}
     .hero p{font-size:14.5px}
@@ -154,18 +176,18 @@
   <div class="stage">
     <div class="booth">
       <canvas id="shot" width="640" height="1920" aria-label="포토부스 미리보기"></canvas>
-      <label class="btn primary" for="fileInput">사진 올리기</label>
-      <p class="hint"><b>빈 칸을 누르면</b> 사진 고르기가 열려요. 넣은 사진은 <b>끌어서</b> 위치를 맞추고, 스티커도 끌어서 옮길 수 있어요.</p>
+      <label class="btn primary upload-main"><span>사진 올리기</span><input type="file" id="fileInput" class="file-overlay" accept="image/*" multiple aria-label="사진 올리기"></label>
+      <p class="msg" id="boothMsg" role="status"></p>
+      <p class="hint"><b>사진 올리기</b> 버튼이나 <b>빈 칸</b>을 누르면 사진 고르기가 열려요. 넣은 사진은 <b>끌어서</b> 위치를 맞추고, 스티커도 끌어서 옮길 수 있어요.<br>카카오톡 등 앱 안에서 사진 선택이 안 열리면, 오른쪽 위 <b>⋮ 메뉴 → 다른 브라우저로 열기</b>로 Chrome에서 열어주세요.</p>
     </div>
 
     <div class="controls">
       <section class="card">
         <h2><span class="num">1</span>사진 넣기</h2>
         <div class="row">
-          <label class="btn primary grow" for="fileInput">사진 올리기</label>
+          <label class="btn primary grow"><span>사진 올리기</span><input type="file" id="fileInput2" class="file-overlay" accept="image/*" multiple aria-label="사진 올리기"></label>
           <button class="btn grow" id="cameraBtn" type="button">카메라로 찍기</button>
         </div>
-        <input type="file" id="fileInput" class="visually-hidden" accept="image/*" multiple>
         <div class="slot-tabs" id="slotTabs" role="group" aria-label="칸 선택"></div>
         <p class="msg" id="photoMsg">여러 장을 한꺼번에 올리면 칸마다 차례로 들어가요.</p>
         <label class="field" for="zoomRange">선택한 칸 사진 크기</label>
@@ -225,6 +247,16 @@
   <div class="row">
     <button class="btn" id="camCancelBtn" type="button">닫기</button>
     <button class="btn primary" id="camShootBtn" type="button">찰칵 찍기</button>
+  </div>
+</div>
+
+<div class="save-modal" id="saveModal" role="dialog" aria-label="완성한 사진 저장">
+  <img id="saveImg" alt="완성한 포토부스 사진">
+  <p>사진을 <b>길게 눌러</b> 저장하거나,<br>아래 버튼으로 저장하세요.</p>
+  <div class="row">
+    <button class="btn" id="saveCloseBtn" type="button">닫기</button>
+    <a class="btn" id="saveDownloadLink" download="photobooth.png">다운로드</a>
+    <button class="btn primary" id="saveShareBtn" type="button">공유해서 저장</button>
   </div>
 </div>
 
@@ -397,7 +429,7 @@
   function draw(){
     var L = state.layout, f = state.frame, geo = geometry(), i;
     if (canvas.width !== L.W || canvas.height !== L.H){ canvas.width = L.W; canvas.height = L.H; }
-    canvas.style.width = 'min(100%, ' + L.maxW + 'px, ' + (62 * L.W / L.H).toFixed(1) + 'vh)';
+    canvas.style.width = 'min(100%, ' + L.maxW + 'px)';
     canvas.style.maxWidth = 'none';
     canvas.style.margin = '0 auto';
 
@@ -503,9 +535,12 @@
   });
 
   var photoMsg = document.getElementById('photoMsg');
+  var boothMsg = document.getElementById('boothMsg');
   function setMsg(text, isErr){
     photoMsg.textContent = text;
     photoMsg.className = 'msg' + (isErr ? ' err' : '');
+    boothMsg.textContent = text;
+    boothMsg.className = 'msg' + (isErr ? ' err' : '');
   }
 
   function placePhoto(img, slotIdx){
@@ -521,16 +556,51 @@
   }
 
   var fileInput = document.getElementById('fileInput');
-  fileInput.addEventListener('change', function(){
-    var files = Array.prototype.slice.call(fileInput.files || []);
-    fileInput.value = '';
-    if (!files.length) return;
-    var slot = state.activeSlot, loaded = 0;
-    files.slice(0, state.layout.slots).forEach(function(file, n){
-      if (!/^image\//.test(file.type)) return;
+
+  /* 휴대폰 사진은 회전 정보(EXIF)와 큰 해상도 때문에 그대로 그리면
+     옆으로 눕거나 화면이 멈출 수 있어, 방향을 바로잡고 크기를 줄여 담는다. */
+  function shrinkToCanvas(source, w, h){
+    var MAX = 1600, scale = Math.min(1, MAX / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+    return c;
+  }
+  function loadPhotoFile(file, done, fail){
+    function viaImage(){
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function(){
+        var c = shrinkToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+        URL.revokeObjectURL(url);
+        done(c);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); fail(); };
+      img.src = url;
+    }
+    if (window.createImageBitmap){
+      try {
+        createImageBitmap(file, {imageOrientation:'from-image'}).then(function(bmp){
+          var c = shrinkToCanvas(bmp, bmp.width, bmp.height);
+          if (bmp.close) bmp.close();
+          done(c);
+        }).catch(viaImage);
+        return;
+      } catch(e){}
+    }
+    viaImage();
+  }
+
+  function onFilesChosen(input){
+    var files = Array.prototype.slice.call(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    var slot = state.activeSlot, loaded = 0;
+    setMsg('사진을 불러오고 있어요…');
+    files.slice(0, state.layout.slots).forEach(function(file, n){
+      if (file.type && !/^image\//.test(file.type)) return;
+      loadPhotoFile(file, function(img){
         var target = (slot + n) % state.layout.slots;
         placePhoto(img, target);
         loaded++;
@@ -538,11 +608,14 @@
         if (loaded === 1 && files.length === 1) state.activeSlot = target;
         buildSlotTabs(); syncZoom(); draw();
         setMsg('사진이 들어갔어요. 끌어 옮기고, 크기는 아래 막대로 맞춰보세요.');
-      };
-      img.onerror = function(){ setMsg('그 사진은 읽지 못했어요. 다른 사진으로 해보세요.', true); };
-      img.src = url;
+      }, function(){
+        setMsg('그 사진은 읽지 못했어요. 다른 사진으로 해보세요.', true);
+      });
     });
-  });
+  }
+  fileInput.addEventListener('change', function(){ onFilesChosen(fileInput); });
+  var fileInput2 = document.getElementById('fileInput2');
+  fileInput2.addEventListener('change', function(){ onFilesChosen(fileInput2); });
 
   document.getElementById('clearPhotoBtn').addEventListener('click', function(){
     state.photos[state.activeSlot] = null;
@@ -713,26 +786,65 @@
   });
 
   /* download + reset */
+  var saveModal = document.getElementById('saveModal');
+  var saveImg = document.getElementById('saveImg');
+  var saveShareBtn = document.getElementById('saveShareBtn');
+  var saveDownloadLink = document.getElementById('saveDownloadLink');
+  var saveBlob = null, saveUrl = null;
+
+  function stampName(){
+    var d = new Date();
+    function p(n){ return (n<10?'0':'')+n; }
+    return 'photobooth-' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) +
+           '-' + p(d.getHours()) + p(d.getMinutes()) + '.png';
+  }
+  function closeSave(){
+    saveModal.classList.remove('open');
+    if (saveUrl){ URL.revokeObjectURL(saveUrl); saveUrl = null; }
+    saveBlob = null;
+  }
+  document.getElementById('saveCloseBtn').addEventListener('click', closeSave);
+  saveShareBtn.addEventListener('click', function(){
+    if (!saveBlob) return;
+    try {
+      var file = new File([saveBlob], stampName(), {type:'image/png'});
+      if (navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file]}).then(closeSave).catch(function(err){
+          if (!err || err.name !== 'AbortError')
+            setMsg('공유가 안 열렸어요. 사진을 길게 눌러 저장해주세요.', true);
+        });
+        return;
+      }
+    } catch(err){}
+    setMsg('이 브라우저에서는 공유 저장이 안 돼요. 사진을 길게 눌러 저장해주세요.', true);
+  });
+
   document.getElementById('downloadBtn').addEventListener('click', function(){
     state.exporting = true; draw();
     canvas.toBlob(function(blob){
       state.exporting = false; draw();
-      if (!blob) return;
-      var fname = 'photobooth.png';
-      try {
-        var file = new File([blob], fname, {type:'image/png'});
-        if (window.matchMedia('(pointer:coarse)').matches &&
-            navigator.canShare && navigator.canShare({files:[file]})){
-          navigator.share({files:[file]}).catch(function(){});
-          return;
-        }
-      } catch(err){}
-      var d = new Date();
-      function p(n){ return (n<10?'0':'')+n; }
+      if (!blob){ setMsg('사진을 만들지 못했어요. 한 번 더 눌러보세요.', true); return; }
+      /* 휴대폰(특히 앱 안 브라우저)은 자동 다운로드가 조용히 막히는 경우가 많아,
+         완성 사진을 띄워 길게 눌러 저장하거나 공유로 저장하게 한다. */
+      if (window.matchMedia('(pointer:coarse)').matches){
+        saveBlob = blob;
+        if (saveUrl) URL.revokeObjectURL(saveUrl);
+        saveUrl = URL.createObjectURL(blob);
+        saveImg.src = saveUrl;
+        saveDownloadLink.href = saveUrl;
+        saveDownloadLink.download = stampName();
+        var canShare = false;
+        try {
+          canShare = !!(navigator.canShare &&
+            navigator.canShare({files:[new File([blob], 'photobooth.png', {type:'image/png'})]}));
+        } catch(err){}
+        saveShareBtn.style.display = canShare ? '' : 'none';
+        saveModal.classList.add('open');
+        return;
+      }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'photobooth-' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) +
-                   '-' + p(d.getHours()) + p(d.getMinutes()) + '.png';
+      a.download = stampName();
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     }, 'image/png');
