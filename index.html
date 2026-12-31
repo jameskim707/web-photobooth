@@ -178,7 +178,7 @@
       <canvas id="shot" width="640" height="1920" aria-label="포토부스 미리보기"></canvas>
       <label class="btn primary upload-main"><span>사진 올리기</span><input type="file" id="fileInput" class="file-overlay" accept="image/*" multiple aria-label="사진 올리기"></label>
       <p class="msg" id="boothMsg" role="status"></p>
-      <p class="hint"><b>사진 올리기</b> 버튼이나 <b>빈 칸</b>을 누르면 사진 고르기가 열려요. 넣은 사진은 <b>끌어서</b> 위치를 맞추고, 스티커도 끌어서 옮길 수 있어요.<br>카카오톡 등 앱 안에서 사진 선택이 안 열리면, 오른쪽 위 <b>⋮ 메뉴 → 다른 브라우저로 열기</b>로 Chrome에서 열어주세요.</p>
+      <p class="hint"><b>사진 올리기</b> 버튼이나 <b>빈 칸</b>을 누르면 사진 고르기가 열려요. 넣은 사진은 <b>한 번 눌러 고른 뒤 끌어서</b> 위치를 맞추고, 스티커도 끌어서 옮길 수 있어요.<br>카카오톡 등 앱 안에서 사진 선택이 안 열리면, 오른쪽 위 <b>⋮ 메뉴 → 다른 브라우저로 열기</b>로 Chrome에서 열어주세요.</p>
     </div>
 
     <div class="controls">
@@ -384,6 +384,52 @@
     ctx.restore();
   }
 
+  /* 아이폰 Safari 등 ctx.filter가 없는 브라우저에서는 픽셀을 직접 계산해 필터를 입힌다. */
+  var HAS_CTX_FILTER = typeof ctx.filter === 'string';
+  function filterMatrix(css){
+    var m = [1,0,0,0, 0,1,0,0, 0,0,1,0];   /* 3행 x (r,g,b,더하기) */
+    function mul(a){
+      var o = [], i, j;
+      for (i=0;i<3;i++) for (j=0;j<4;j++)
+        o.push(a[i*4]*m[j] + a[i*4+1]*m[4+j] + a[i*4+2]*m[8+j] + (j===3 ? a[i*4+3] : 0));
+      m = o;
+    }
+    function saturate(v){
+      mul([.213+.787*v,.715-.715*v,.072-.072*v,0, .213-.213*v,.715+.285*v,.072-.072*v,0, .213-.213*v,.715-.715*v,.072+.928*v,0]);
+    }
+    css.replace(/([a-z-]+)\((-?[\d.]+)(?:deg)?\)/g, function(_, name, num){
+      var v = parseFloat(num), k = 1-v, c, n;
+      if (name === 'saturate') saturate(v);
+      else if (name === 'grayscale') saturate(k);
+      else if (name === 'brightness') mul([v,0,0,0, 0,v,0,0, 0,0,v,0]);
+      else if (name === 'contrast') mul([v,0,0,127.5*k, 0,v,0,127.5*k, 0,0,v,127.5*k]);
+      else if (name === 'sepia') mul([.393+.607*k,.769-.769*k,.189-.189*k,0, .349-.349*k,.686+.314*k,.168-.168*k,0, .272-.272*k,.534-.534*k,.131+.869*k,0]);
+      else if (name === 'hue-rotate'){
+        c = Math.cos(v*Math.PI/180); n = Math.sin(v*Math.PI/180);
+        mul([.213+c*.787-n*.213,.715-c*.715-n*.715,.072-c*.072+n*.928,0,
+             .213-c*.213+n*.143,.715+c*.285+n*.140,.072-c*.072-n*.283,0,
+             .213-c*.213-n*.787,.715-c*.715+n*.715,.072+c*.928+n*.072,0]);
+      }
+    });
+    return m;
+  }
+  function filteredPhoto(img){
+    if (HAS_CTX_FILTER || state.filter.css === 'none') return img;
+    if (img._fx && img._fx.id === state.filter.id) return img._fx.canvas;
+    var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    var cx = c.getContext('2d'); cx.drawImage(img,0,0);
+    var data = cx.getImageData(0,0,c.width,c.height), d = data.data, m = filterMatrix(state.filter.css);
+    for (var i=0;i<d.length;i+=4){
+      var R = d[i], G = d[i+1], B = d[i+2];
+      d[i]   = m[0]*R + m[1]*G + m[2]*B + m[3];
+      d[i+1] = m[4]*R + m[5]*G + m[6]*B + m[7];
+      d[i+2] = m[8]*R + m[9]*G + m[10]*B + m[11];
+    }
+    cx.putImageData(data,0,0);
+    img._fx = {id: state.filter.id, canvas: c};
+    return c;
+  }
+
   function drawSlot(slot, idx){
     var img = state.photos[idx], t = state.transforms[idx];
     ctx.save();
@@ -396,7 +442,7 @@
       var dx = slot.x + (slot.w-dw)/2 + t.ox*maxOx;
       var dy = slot.y + (slot.h-dh)/2 + t.oy*maxOy;
       try { ctx.filter = state.filter.css; } catch(e){}
-      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.drawImage(filteredPhoto(img), dx, dy, dw, dh);
       try { ctx.filter = 'none'; } catch(e){}
     } else {
       var p = PLACEHOLDER[idx % PLACEHOLDER.length];
@@ -677,8 +723,8 @@
       y: (e.clientY - r.top) / r.height * canvas.height
     };
   }
-  /* 휴대폰: 스티커나 사진 위에서 시작한 손가락은 화면 스크롤을 막아 위아래로도 끌 수 있게 한다.
-     빈 칸이나 바탕에서 시작하면 평소처럼 화면이 스크롤된다. */
+  /* 휴대폰: 스티커나 '이미 선택된 칸'의 사진 위에서만 화면 스크롤을 막아 위아래로 끌 수 있게 한다.
+     나머지에서 시작하면 화면이 스크롤된다. (모든 사진에서 막으면 화면이 갇힌다) */
   function hitTarget(clientX, clientY){
     var r = canvas.getBoundingClientRect(), L = state.layout, i, s;
     var x = (clientX - r.left) / r.width * canvas.width, y = (clientY - r.top) / r.height * canvas.height;
@@ -690,7 +736,7 @@
     var geo = geometry();
     for (i=0;i<geo.slots.length;i++){
       var sl = geo.slots[i];
-      if (x>=sl.x && x<=sl.x+sl.w && y>=sl.y && y<=sl.y+sl.h) return state.photos[i] ? 'photo' : 'empty';
+      if (x>=sl.x && x<=sl.x+sl.w && y>=sl.y && y<=sl.y+sl.h) return state.photos[i] && i === state.activeSlot ? 'photo' : 'other';
     }
     return '';
   }
@@ -719,6 +765,8 @@
     for (i=0;i<geo.slots.length;i++){
       var sl = geo.slots[i];
       if (p.x>=sl.x && p.x<=sl.x+sl.w && p.y>=sl.y && p.y<=sl.y+sl.h){
+        /* 손가락은 스크롤일 수 있으니, 다른 칸 선택은 톡 눌렀을 때(click)만 한다. */
+        if (e.pointerType === 'touch' && i !== state.activeSlot) break;
         state.activeSlot = i; buildSlotTabs(); syncZoom();
         if (state.photos[i]){
           var t = state.transforms[i];
