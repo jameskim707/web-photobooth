@@ -243,7 +243,7 @@
 
 <div class="cam-modal" id="camModal" role="dialog" aria-label="카메라">
   <p class="cam-count" id="camCount">카메라를 준비하고 있어요…</p>
-  <video id="camVideo" playsinline muted></video>
+  <video id="camVideo" playsinline muted autoplay></video>
   <div class="row">
     <button class="btn" id="camCancelBtn" type="button">닫기</button>
     <button class="btn primary" id="camShootBtn" type="button">찰칵 찍기</button>
@@ -677,6 +677,29 @@
       y: (e.clientY - r.top) / r.height * canvas.height
     };
   }
+  /* 휴대폰: 스티커나 사진 위에서 시작한 손가락은 화면 스크롤을 막아 위아래로도 끌 수 있게 한다.
+     빈 칸이나 바탕에서 시작하면 평소처럼 화면이 스크롤된다. */
+  function hitTarget(clientX, clientY){
+    var r = canvas.getBoundingClientRect(), L = state.layout, i, s;
+    var x = (clientX - r.left) / r.width * canvas.width, y = (clientY - r.top) / r.height * canvas.height;
+    for (i=state.stickers.length-1;i>=0;i--){
+      s = state.stickers[i];
+      var dx = x - s.x*L.W, dy = y - s.y*L.H;
+      if (Math.sqrt(dx*dx+dy*dy) < Math.max(46, s.size*0.72)) return 'sticker';
+    }
+    var geo = geometry();
+    for (i=0;i<geo.slots.length;i++){
+      var sl = geo.slots[i];
+      if (x>=sl.x && x<=sl.x+sl.w && y>=sl.y && y<=sl.y+sl.h) return state.photos[i] ? 'photo' : 'empty';
+    }
+    return '';
+  }
+  canvas.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1) return;
+    var h = hitTarget(e.touches[0].clientX, e.touches[0].clientY);
+    if (h === 'sticker' || h === 'photo') e.preventDefault();
+  }, {passive:false});
+
   canvas.addEventListener('pointerdown', function(e){
     var p = toCanvas(e), L = state.layout, i, s;
     tapInfo = {x:e.clientX, y:e.clientY, moved:false, prevActive:state.activeSlot, sticker:false};
@@ -723,7 +746,14 @@
     draw();
   });
   function endDrag(){ drag = null; }
-  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointerup', function(e){
+    var wasPhoto = drag && drag.kind === 'photo';
+    endDrag();
+    if (e.pointerType === 'touch' && wasPhoto && tapInfo && !tapInfo.moved && tapInfo.prevActive === state.activeSlot){
+      tapInfo.moved = true;   /* 뒤따르는 click에서 한 번 더 열리지 않게 */
+      fileInput.click();
+    }
+  });
   canvas.addEventListener('pointercancel', function(){ endDrag(); if (tapInfo) tapInfo.moved = true; });
   canvas.addEventListener('click', function(e){
     if (!tapInfo || tapInfo.moved || tapInfo.sticker) return;
@@ -773,15 +803,12 @@
     var cx = c.getContext('2d');
     cx.translate(c.width,0); cx.scale(-1,1);
     cx.drawImage(camVideo,0,0);
-    var img = new Image();
-    img.onload = function(){
-      var target = state.activeSlot;
-      placePhoto(img, target);
-      state.activeSlot = nextEmpty(target+1 > state.layout.slots-1 ? 0 : target+1);
-      buildSlotTabs(); syncZoom(); draw();
-      setMsg('찍었어요! 마음에 안 들면 다시 찍거나 끌어 옮겨보세요.');
-    };
-    img.src = c.toDataURL('image/png');
+    var img = shrinkToCanvas(c, c.width, c.height);
+    var target = state.activeSlot;
+    placePhoto(img, target);
+    state.activeSlot = nextEmpty(target+1 > state.layout.slots-1 ? 0 : target+1);
+    buildSlotTabs(); syncZoom(); draw();
+    setMsg('찍었어요! 마음에 안 들면 다시 찍거나 끌어 옮겨보세요.');
     stopCamera();
   });
 
